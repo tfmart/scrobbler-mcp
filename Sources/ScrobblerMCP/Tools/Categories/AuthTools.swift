@@ -115,7 +115,6 @@ struct AuthTools {
         }
 
         do {
-            // Reuse an in-flight token so a repeated call doesn't invalidate the page the user has open.
             var pending = await Self.pendingAuth.current()
             if let existing = pending {
                 switch try await lastFMService.completeDesktopAuth(token: existing.token) {
@@ -158,7 +157,6 @@ struct AuthTools {
 
             return ToolResult.success(data: pendingResult(auth, browserOpened: browserOpened))
         } catch is CancellationError {
-            // Keep the pending token: the user may still approve, and auth_status will pick it up.
             return ToolResult.failure(error: "Sign-in was cancelled before Last.fm confirmed it. If you approved access, call auth_status to finish.")
         } catch {
             logger.error("❌ Browser sign-in failed: \(error.localizedDescription)")
@@ -213,7 +211,6 @@ struct AuthTools {
             sessionRestored = isAuthenticated
         }
 
-        // Finish a browser sign-in started by authenticate.
         var stillPending: PendingAuth?
         if !isAuthenticated, let pending = await Self.pendingAuth.current() {
             do {

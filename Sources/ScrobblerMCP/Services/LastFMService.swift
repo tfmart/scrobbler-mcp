@@ -50,14 +50,11 @@ final class LastFMService: Sendable {
     let manager: SBKManager
     let logger = Logger(label: "com.lastfm.mcp-server.service")
     
-    // API credentials used to sign auth.* requests
     private let apiKey: String
     private let secretKey: String
     
-    // Session management - using actor for thread safety
     private let sessionManager = SessionManager()
     
-    // Session persistence
     private let persistenceManager = SessionPersistenceManager()
     
     init(apiKey: String, secretKey: String) {
@@ -66,7 +63,6 @@ final class LastFMService: Sendable {
         self.manager = SBKManager(apiKey: apiKey, secret: secretKey)
         logger.info("LastFM service initialized")
         
-        // Try to restore session on startup
         Task {
             await restoreSessionIfAvailable()
         }
@@ -80,20 +76,16 @@ final class LastFMService: Sendable {
     func setSessionKey(_ sessionKey: String) async throws {
         await sessionManager.setSessionKey(sessionKey)
         
-        // Set the session key in ScrobbleKit manager
         await manager.setSessionKey(sessionKey)
         
-        // Verify the session works by getting user info
         do {
-            let userInfo = try await manager.getInfo(forUser: nil) // nil gets current authenticated user
+            let userInfo = try await manager.getInfo(forUser: nil)
             await sessionManager.setUsername(userInfo.username)
             
-            // Save session for persistence
             try await persistenceManager.saveSession(sessionKey: sessionKey, username: userInfo.username)
             
             logger.info("Session key set and saved successfully for user: \(userInfo.username)")
         } catch {
-            // Clear invalid session
             await sessionManager.clearSession()
             await manager.signOut()
             try? await persistenceManager.clearSession()
@@ -108,7 +100,6 @@ final class LastFMService: Sendable {
             return false
         }
         
-        // Verify session is still valid by making a simple API call
         do {
             _ = try await manager.getInfo(forUser: nil)
             return true
@@ -130,7 +121,6 @@ final class LastFMService: Sendable {
         await sessionManager.clearSession()
         await manager.signOut()
         
-        // Also clear persisted session
         do {
             try await persistenceManager.clearSession()
             logger.info("Session cleared and removed from storage")
@@ -149,14 +139,11 @@ final class LastFMService: Sendable {
             
             logger.info("🔄 Attempting to restore session for user: \(savedSession.username)")
             
-            // Set the session in memory
             await sessionManager.setSessionKey(savedSession.sessionKey)
             await sessionManager.setUsername(savedSession.username)
             
-            // Set in ScrobbleKit manager
             await manager.setSessionKey(savedSession.sessionKey)
             
-            // Verify the session is still valid
             do {
                 _ = try await manager.getInfo(forUser: nil)
                 logger.info("✅ Session successfully restored for user: \(savedSession.username)")
@@ -167,7 +154,6 @@ final class LastFMService: Sendable {
             
         } catch {
             logger.error("❌ Failed to restore session: \(error)")
-            // Clear any potentially corrupted session data
             try? await persistenceManager.clearSession()
         }
     }
@@ -263,7 +249,6 @@ final class LastFMService: Sendable {
             throw ToolError.networkError("Could not reach Last.fm: \(error.localizedDescription)")
         }
 
-        // Last.fm returns API errors as JSON with a non-200 status, so parse before checking the status.
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw ToolError.authenticationFailed("Invalid response from Last.fm API (\(method))")
         }
@@ -275,12 +260,10 @@ final class LastFMService: Sendable {
 
     /// Create API signature for Last.fm requests
     private func createAPISignature(params: [String: String], secret: String) -> String {
-        // Sort parameters alphabetically and concatenate
         let sortedParams = params.sorted { $0.key < $1.key }
         let paramString = sortedParams.map { "\($0.key)\($0.value)" }.joined()
         let stringToSign = paramString + secret
 
-        // Generate MD5 hash
         return stringToSign.md5Hash
     }
 
@@ -294,7 +277,6 @@ final class LastFMService: Sendable {
     func getArtistInfo(name: String, autocorrect: Bool = true, username: String? = nil, language: String = "en") async throws -> SBKArtist {
         logger.info("Getting artist info for: \(name) (autocorrect: \(autocorrect), username: \(username ?? "none"), language: \(language))")
         
-        // Convert string language code to SBKLanguageCode
         let languageCode = SBKLanguageCode(rawValue: language) ?? .english
         
         return try await manager.getInfo(
@@ -360,7 +342,6 @@ final class LastFMService: Sendable {
     func getAlbumInfo(album: String, artist: String, autocorrect: Bool = true, username: String? = nil, language: String = "en") async throws -> SBKAlbum {
         logger.info("Getting album info for: \(album) by \(artist) (autocorrect: \(autocorrect), username: \(username ?? "none"), language: \(language))")
         
-        // Convert string language code to SBKLanguageCode
         let languageCode = SBKLanguageCode(rawValue: language) ?? .english
         
         return try await manager.getInfo(
@@ -409,7 +390,6 @@ final class LastFMService: Sendable {
         } else {
             logger.info("Searching for track: \(query) (limit: \(limit), page: \(page))")
         }
-        // Note: ScrobbleKit uses page: 0 as default, but we'll convert from 1-based to 0-based
         let apiPage = max(0, page - 1)
         return try await manager.search(track: query, artist: artist, limit: limit, page: apiPage)
     }
@@ -499,7 +479,6 @@ final class LastFMService: Sendable {
     func getUserTopArtists(user: String, period: String = "overall", limit: Int = 10, page: Int = 1) async throws -> SBKSearchResult<SBKArtist> {
         logger.info("Getting top artists for user: \(user) (period: \(period), limit: \(limit), page: \(page))")
         
-        // Convert string period to SBKSearchPeriod
         let searchPeriod = convertStringToPeriod(period)
         
         return try await manager.getTopArtists(forUser: user, period: searchPeriod, limit: limit, page: page)
@@ -508,7 +487,6 @@ final class LastFMService: Sendable {
     func getUserTopTracks(user: String, period: String = "overall", limit: Int = 10, page: Int = 1) async throws -> SBKSearchResult<SBKTrack> {
         logger.info("Getting top tracks for user: \(user) (period: \(period), limit: \(limit), page: \(page))")
         
-        // Convert string period to SBKSearchPeriod
         let searchPeriod = convertStringToPeriod(period)
         
         return try await manager.getTopTracks(forUser: user, period: searchPeriod, limit: limit, page: page)
@@ -559,7 +537,6 @@ final class LastFMService: Sendable {
     func getUserTopAlbums(user: String, period: String = "overall", limit: Int = 50, page: Int = 1) async throws -> SBKSearchResult<SBKAlbum> {
         logger.info("Getting top albums for user: \(user) (period: \(period), limit: \(limit), page: \(page))")
         
-        // Convert string period to SBKSearchPeriod
         let searchPeriod = convertStringToPeriod(period)
         
         return try await manager.getTopAlbums(forUser: user, period: searchPeriod, limit: limit, page: page)
@@ -703,7 +680,6 @@ final class LastFMService: Sendable {
     func validateService() async throws {
         logger.info("Validating Last.fm service connection")
         do {
-            // Try to get top tags - this doesn't require authentication
             _ = try await manager.getTopTags()
             logger.info("Service validation successful")
         } catch {

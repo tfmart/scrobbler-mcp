@@ -10,7 +10,6 @@ import Foundation
 
 /// Formatters for converting ScrobbleKit models to JSON-serializable dictionaries
 struct ResponseFormatters {
-    
     // MARK: - Artist Formatters
     
     static func format(_ artists: [SBKArtist]) -> [String: (any Sendable)] {

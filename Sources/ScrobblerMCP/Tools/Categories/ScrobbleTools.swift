@@ -119,7 +119,6 @@ struct ScrobbleTools {
                 throw ToolError.invalidParameterType("tracks[\(index)].track", expected: "non-empty string")
             }
 
-            // Timestamp: Unix seconds; omit = now.
             var timestamp = Date()
             if let timestampValue = Self.intValue(trackData["timestamp"]) {
                 timestamp = Date(timeIntervalSince1970: TimeInterval(timestampValue))

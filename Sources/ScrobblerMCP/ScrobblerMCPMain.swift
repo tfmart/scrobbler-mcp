@@ -25,13 +25,10 @@ struct ScrobblerMCPMain {
         logger.info("🎵 Starting Last.fm MCP Server...")
         
         do {
-            // Initialize and start the server
             let mcpServer = try MCPServer()
             
-            // Start the server
             try await mcpServer.start()
             
-            // Wait for completion
             await mcpServer.waitForCompletion()
             
         } catch let configError as ConfigurationError {

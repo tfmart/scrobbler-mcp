@@ -233,7 +233,6 @@ struct UserTools {
                 let topTracks = try await lastFMService.getUserTopTracks(user: user, period: period, limit: limit, page: page)
                 result = ResponseFormatters.format(topTracks)
             case .tags:
-                // Period does not apply to user top tags.
                 let topTags = try await lastFMService.getUserTopTags(user: user, limit: limit)
                 result = ResponseFormatters.format(topTags)
             }

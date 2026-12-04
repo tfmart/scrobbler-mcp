@@ -7,7 +7,6 @@
 
 import Foundation
 
-
 // MARK: - Dictionary Extensions
 
 extension Dictionary where Key == String, Value == (any Sendable) {
@@ -20,27 +19,22 @@ extension Dictionary where Key == String, Value == (any Sendable) {
     func getInt(for key: String) -> Int? {
         guard let value = self[key] else { return nil }
         
-        // Try direct Int cast first
         if let intValue = value as? Int {
             return intValue
         }
         
-        // Try String conversion
         if let stringValue = value as? String {
             return Int(stringValue)
         }
         
-        // Try Double conversion (for JSON numbers)
         if let doubleValue = value as? Double, doubleValue.truncatingRemainder(dividingBy: 1) == 0 {
             return Int(doubleValue)
         }
         
-        // Try Float conversion
         if let floatValue = value as? Float, floatValue.truncatingRemainder(dividingBy: 1) == 0 {
             return Int(floatValue)
         }
         
-        // Handle MCP Value type by converting to string first
         let stringRepresentation = "\(value)"
         if let intFromString = Int(stringRepresentation) {
             return intFromString

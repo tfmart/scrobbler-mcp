@@ -146,7 +146,6 @@ enum ToolName: String, CaseIterable {
     /// MCP tool annotations describing read-only/destructive/idempotent behavior.
     var annotations: Tool.Annotations {
         switch self {
-        // Pure reads against the open world of the Last.fm API
         case .authStatus, .search, .getInfo, .getSimilar, .getCorrection, .getTags, .getArtistTop,
              .getUserInfo, .getUserRecentTracks, .getUserTop, .getUserLovedTracks, .getUserFriends, .getUserPersonalTags:
             return Tool.Annotations(
@@ -154,14 +153,12 @@ enum ToolName: String, CaseIterable {
                 readOnlyHint: true,
                 openWorldHint: true
             )
-        // Additive writes
         case .scrobble, .updateNowPlaying, .addTags:
             return Tool.Annotations(
                 title: title,
                 readOnlyHint: false,
                 destructiveHint: false
             )
-        // Additive and idempotent
         case .loveTrack:
             return Tool.Annotations(
                 title: title,
@@ -169,7 +166,6 @@ enum ToolName: String, CaseIterable {
                 destructiveHint: false,
                 idempotentHint: true
             )
-        // Destructive but idempotent
         case .removeTag, .logout:
             return Tool.Annotations(
                 title: title,

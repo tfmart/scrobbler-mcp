@@ -39,8 +39,6 @@ struct Configuration {
             secretKey = bundled.secret
             credentialSource = .bundled
         default:
-            // Only one of the pair is set: almost certainly a config mistake, so fail loudly
-            // rather than silently mixing the user's key with the bundled secret.
             throw ConfigurationError.incompleteEnvironment(missing: envKey.isEmpty ? "LASTFM_API_KEY" : "LASTFM_SECRET_KEY")
         }
     }

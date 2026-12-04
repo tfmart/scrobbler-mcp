@@ -15,15 +15,11 @@ struct ToolSurfaceTests {
     @Test("Exposes exactly the 20 consolidated tools")
     func toolCount() {
         let expected: Set<String> = [
-            // Auth
             "authenticate", "auth_status", "logout",
-            // Catalog
             "search", "get_info", "get_similar", "get_correction",
             "get_tags", "add_tags", "remove_tag", "get_artist_top",
-            // User
             "get_user_info", "get_user_recent_tracks", "get_user_top",
             "get_user_loved_tracks", "get_user_friends", "get_user_personal_tags",
-            // Scrobble
             "scrobble", "update_now_playing", "love_track",
         ]
 
@@ -116,7 +112,6 @@ struct ValidationTests {
             try executor.validateToolArguments(tool: .getInfo, arguments: ["type": "track", "artist": "Queen"])
         }
 
-        // Same arguments with track present pass
         #expect(throws: Never.self) {
             try executor.validateToolArguments(
                 tool: .getInfo,
@@ -233,7 +228,6 @@ struct ConfigurationTests {
     @Test("With no environment, falls back to bundled credentials or fails clearly")
     func bundledFallback() {
         if Configuration.bundledCredentials() == nil {
-            // Source builds ship without credentials.
             #expect(throws: ConfigurationError.self) { try Configuration(environment: [:]) }
         } else {
             #expect((try? Configuration(environment: [:]))?.credentialSource == .bundled)

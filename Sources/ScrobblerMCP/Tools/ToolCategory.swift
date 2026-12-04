@@ -5,7 +5,6 @@
 //  Created by Tomas Martins on 24/05/25.
 //
 
-
 enum ToolCategory {
     case authentication
     case catalog

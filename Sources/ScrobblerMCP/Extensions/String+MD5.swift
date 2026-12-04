@@ -15,12 +15,10 @@ extension String {
     /// Generate MD5 hash of the string
     var md5Hash: String {
         #if canImport(CryptoKit)
-        // Use CryptoKit on platforms that support it (macOS 10.15+, iOS 13+)
         let data = Data(self.utf8)
         let hash = Insecure.MD5.hash(data: data)
         return hash.map { String(format: "%02hhx", $0) }.joined()
         #else
-        // Fallback implementation for Linux and older platforms
         return md5HashFallback()
         #endif
     }
@@ -31,7 +29,6 @@ extension String {
         let data = Data(self.utf8)
         var digest = [UInt8](repeating: 0, count: 16)
         
-        // Simple MD5 implementation
         data.withUnsafeBytes { bytes in
             MD5_CTX(&digest, bytes.bindMemory(to: UInt8.self).baseAddress!, UInt32(data.count))
         }
@@ -41,10 +38,6 @@ extension String {
     
     /// Simple MD5 implementation for Linux compatibility
     private func MD5_CTX(_ digest: inout [UInt8], _ input: UnsafePointer<UInt8>?, _ length: UInt32) {
-        // This is a simplified MD5 implementation
-        // For production use, consider using a proper crypto library like OpenSSL
-        
-        // MD5 constants
         let S: [UInt32] = [
             7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
             5,  9, 14, 20, 5,  9, 14, 20, 5,  9, 14, 20, 5,  9, 14, 20,
@@ -71,41 +64,33 @@ extension String {
             0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391
         ]
         
-        // Initialize MD5 state
         var h: [UInt32] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476]
         
-        // Prepare message
         let originalLength = length
         var message = Data()
         if let input = input {
             message.append(input, count: Int(length))
         }
         
-        // Padding
         message.append(0x80)
         while (message.count % 64) != 56 {
             message.append(0x00)
         }
         
-        // Append length
         let lengthInBits = UInt64(originalLength) * 8
         message.append(contentsOf: withUnsafeBytes(of: lengthInBits.littleEndian) { Array($0) })
         
-        // Process message in 512-bit chunks
         for chunkStart in stride(from: 0, to: message.count, by: 64) {
             let chunk = message.subdata(in: chunkStart..<chunkStart+64)
             var w = [UInt32](repeating: 0, count: 16)
             
-            // Break chunk into sixteen 32-bit words
             for i in 0..<16 {
                 let start = i * 4
                 w[i] = chunk.subdata(in: start..<start+4).withUnsafeBytes { $0.load(as: UInt32.self) }
             }
             
-            // Initialize hash value for this chunk
             var a = h[0], b = h[1], c = h[2], d = h[3]
             
-            // Main loop
             for i in 0..<64 {
                 var f: UInt32 = 0
                 var g: Int = 0
@@ -134,14 +119,12 @@ extension String {
                 b = b &+ leftRotate(f, by: S[i])
             }
             
-            // Add this chunk's hash to result
             h[0] = h[0] &+ a
             h[1] = h[1] &+ b
             h[2] = h[2] &+ c
             h[3] = h[3] &+ d
         }
         
-        // Convert hash to bytes
         for i in 0..<4 {
             let value = h[i]
             digest[i*4] = UInt8(value & 0xff)

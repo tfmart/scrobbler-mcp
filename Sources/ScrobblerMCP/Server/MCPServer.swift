@@ -35,20 +35,16 @@ final class MCPServer: Sendable {
     private let logger = Logger(label: "com.lastfm.mcp-server")
     
     init() throws {
-        // Load configuration
         self.configuration = try Configuration()
         
-        // Initialize Last.fm service
         self.lastFMService = LastFMService(
             apiKey: configuration.apiKey,
             secretKey: configuration.secretKey
         )
         
-        // Initialize tool registry and executor
         let toolRegistry = ToolRegistry(lastFMService: lastFMService)
         self.toolExecutor = ToolExecutor(toolRegistry: toolRegistry)
         
-        // Create MCP server
         self.server = Server(
             name: configuration.serverName,
             version: configuration.serverVersion,
@@ -63,17 +59,12 @@ final class MCPServer: Sendable {
     func start() async throws {
         logger.info("Starting Last.fm MCP Server...")
         
-        // Validate Last.fm connectivity in the background. A failure here must not
-        // prevent the stdio transport from starting (the machine may be briefly
-        // offline); individual tool calls surface their own errors.
         Task { [weak self] in
             await self?.validateService()
         }
 
-        // Register handlers
         await registerHandlers()
         
-        // Start with stdio transport
         let transport = StdioTransport(logger: logger)
         try await server.start(transport: transport)
         
@@ -117,7 +108,6 @@ final class MCPServer: Sendable {
             
             self.logger.info("Handling tool call: \(params.name)")
             
-            // Validate arguments before execution
             do {
                 try self.toolExecutor.validateToolArguments(
                     toolName: params.name,
@@ -128,7 +118,6 @@ final class MCPServer: Sendable {
                 throw MCPError.invalidParams("Invalid arguments: \(error.localizedDescription)")
             }
             
-            // Execute the tool
             return try await self.toolExecutor.execute(
                 toolName: params.name,
                 arguments: params.arguments

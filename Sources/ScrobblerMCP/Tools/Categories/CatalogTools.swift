@@ -357,8 +357,6 @@ struct CatalogTools {
             var result: [String: (any Sendable)]
             switch type {
             case .artist:
-                // ScrobbleKit/LastFMService does not expose artist top tags;
-                // both sources return the user's personal tags, with a note for source='top'.
                 let tags = try await lastFMService.getArtistTags(name: artist, user: username)
                 result = ResponseFormatters.format(tags)
                 if source == "top" {

@@ -16,7 +16,6 @@ actor SessionPersistenceManager {
     private let logger = Logger(label: "com.lastfm.mcp-server.session")
     
     #if canImport(Security)
-    // Keychain configuration for macOS/iOS
     private let service = "com.lastfm.mcp-server"
     private let sessionKeyAccount = "lastfm-session-key"
     private let usernameAccount = "lastfm-username"
@@ -90,7 +89,6 @@ actor SessionPersistenceManager {
     private func saveToKeychain(account: String, data: String) async throws {
         let dataToStore = data.data(using: .utf8)!
         
-        // First, try to update existing item
         let updateQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -108,7 +106,6 @@ actor SessionPersistenceManager {
             return
         }
         
-        // If update failed, add new item
         let addQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -179,7 +176,6 @@ actor SessionPersistenceManager {
         let homeDir = FileManager.default.homeDirectoryForCurrentUser
         let configDir = homeDir.appendingPathComponent(".config/lastfm-mcp-server")
         
-        // Create directory if it doesn't exist
         try? FileManager.default.createDirectory(at: configDir, withIntermediateDirectories: true)
         
         return configDir
@@ -189,14 +185,12 @@ actor SessionPersistenceManager {
     private func saveToFile(filename: String, data: String) async throws {
         let fileURL = storageDirectory.appendingPathComponent(filename)
         
-        // Simple encryption using base64 encoding (better than plaintext)
         guard let encodedData = data.data(using: .utf8)?.base64EncodedData() else {
             throw SessionPersistenceError.fileError("Failed to encode session data")
         }
         
         try encodedData.write(to: fileURL, options: [.atomic])
         
-        // Set file permissions to be readable only by owner
         #if os(Linux)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
         #endif
