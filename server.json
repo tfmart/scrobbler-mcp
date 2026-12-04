@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
   "name": "io.github.tfmart/scrobbler-mcp",
-  "description": "Last.fm MCP server: search music, get artist/album/track info, browse listening history, and scrobble tracks.",
+  "description": "Last.fm for AI assistants: search music, browse your listening history, and scrobble tracks.",
   "repository": {
     "url": "https://github.com/tfmart/scrobbler-mcp",
     "source": "github"
