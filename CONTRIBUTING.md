@@ -1,6 +1,6 @@
-# Contributing to ScrobblerContext
+# Contributing to scrobbler-mcp
 
-Thank you for your interest in contributing to ScrobblerContext! This document provides guidelines and information for contributors.
+Thank you for your interest in contributing to scrobbler-mcp! This document provides guidelines and information for contributors.
 
 ## 🚀 Getting Started
 
@@ -15,8 +15,8 @@ Thank you for your interest in contributing to ScrobblerContext! This document p
 
 1. **Fork and clone the repository**:
    ```bash
-   git clone https://github.com/your-username/ScrobblerContext.git
-   cd ScrobblerContext
+   git clone https://github.com/your-username/scrobbler-mcp.git
+   cd scrobbler-mcp
    ```
 
 2. **Install dependencies**:
@@ -34,14 +34,14 @@ Thank you for your interest in contributing to ScrobblerContext! This document p
    ```bash
    swift build
    swift test
-   swift run ScrobblerContext
+   swift run scrobbler-mcp
    ```
 
 ## 🏗 Project Structure
 
 ```
-ScrobblerContext/
-├── Sources/ScrobblerContext/
+scrobbler-mcp/
+├── Sources/ScrobblerMCP/
 │   ├── Extensions/           # Swift extensions and utilities
 │   ├── Models/              # Data models and input structures
 │   │   ├── Albums/          # Album-related models
@@ -156,10 +156,10 @@ We use Swift DocC for API documentation:
 
 ```bash
 # Generate documentation
-swift package generate-documentation --target ScrobblerContext
+swift package generate-documentation --target ScrobblerMCP
 
 # Preview documentation locally
-swift package --disable-sandbox preview-documentation --target ScrobblerContext
+swift package --disable-sandbox preview-documentation --target ScrobblerMCP
 ```
 
 ### Writing Good Documentation
@@ -279,8 +279,8 @@ Before submitting a PR, ensure:
 
 If you have questions about contributing:
 
-- Check existing [GitHub Discussions](https://github.com/tfmart/ScrobblerContext/discussions)
+- Check existing [GitHub Discussions](https://github.com/tfmart/scrobbler-mcp/discussions)
 - Open a new discussion for general questions
 - Create an issue for specific problems
 
-Thank you for contributing to ScrobblerContext! 🎵
+Thank you for contributing to scrobbler-mcp! 🎵

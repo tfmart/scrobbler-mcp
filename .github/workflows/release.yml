@@ -1,0 +1,206 @@
+name: Release
+
+# Builds a signed, notarized, universal macOS binary plus fully static Linux binaries and publishes:
+#   - scrobbler-mcp-<version>-macos-universal.tar.gz  (for the curl installer / manual install)
+#   - scrobbler-mcp-<version>-linux-x86_64.tar.gz / -linux-aarch64.tar.gz (static musl, any distro)
+#   - scrobbler-mcp.mcpb                               (one-click Claude Desktop extension)
+#   - server.json                                      (MCP Registry metadata with the real SHA-256)
+#   - checksums.txt
+#
+# Required repository secrets:
+#   LASTFM_APP_API_KEY       Last.fm API key of the app users sign in to (bundled into the binary)
+#   LASTFM_APP_SHARED_SECRET its shared secret (XOR-masked in the binary, not truly secret)
+#
+# Optional signing secrets. Without them the binary is ad-hoc signed and not notarized.
+# That still works for install.sh, because curl downloads aren't quarantined:
+#   MACOS_CERTIFICATE        base64-encoded Developer ID Application .p12
+#                            (export from Keychain Access, then: base64 -i cert.p12 | pbcopy)
+#   MACOS_CERTIFICATE_PWD    password for the .p12
+#   MACOS_SIGNING_IDENTITY   e.g. "Developer ID Application: Tomas Feitoza Martins (TEAMID)"
+#   APPLE_ID                 your Apple ID email
+#   APPLE_TEAM_ID            your 10-character team ID
+#   APPLE_APP_PASSWORD       app-specific password from appleid.apple.com
+#
+# Usage: git tag v2.0.0 && git push origin v2.0.0
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
+    env:
+      SDK_URL: https://download.swift.org/swift-6.4.3-release/static-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the Static Linux SDK (signature-verified)
+        run: |
+          apt-get update -qq && apt-get install -y -qq gnupg curl > /dev/null
+          curl -fsSL -o sdk.tar.gz "$SDK_URL"
+          curl -fsSL -o sdk.tar.gz.sig "$SDK_URL.sig"
+          curl -fsSL https://www.swift.org/keys/all-keys.asc | gpg --batch --import -
+          gpg --batch --verify sdk.tar.gz.sig sdk.tar.gz
+          swift sdk install "$PWD/sdk.tar.gz"
+          rm sdk.tar.gz sdk.tar.gz.sig
+
+      - name: Embed Last.fm app credentials
+        env:
+          LASTFM_APP_API_KEY: ${{ secrets.LASTFM_APP_API_KEY }}
+          LASTFM_APP_SHARED_SECRET: ${{ secrets.LASTFM_APP_SHARED_SECRET }}
+        run: scripts/embed-credentials.sh
+
+      - name: Build static binaries
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for ARCH in x86_64 aarch64; do
+            swift build -c release --swift-sdk "$ARCH-swift-linux-musl"
+            BIN="$(swift build -c release --swift-sdk "$ARCH-swift-linux-musl" --show-bin-path)/scrobbler-mcp"
+            mkdir -p "stage-$ARCH"
+            cp "$BIN" "stage-$ARCH/scrobbler-mcp"
+            tar -czf "dist/scrobbler-mcp-${VERSION}-linux-${ARCH}.tar.gz" -C "stage-$ARCH" scrobbler-mcp
+          done
+          ls -l dist
+
+      - name: Upload Linux binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-binaries
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: linux
+    runs-on: macos-15
+    env:
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_APP_PASSWORD != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract version from tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Embed Last.fm app credentials
+        env:
+          LASTFM_APP_API_KEY: ${{ secrets.LASTFM_APP_API_KEY }}
+          LASTFM_APP_SHARED_SECRET: ${{ secrets.LASTFM_APP_SHARED_SECRET }}
+        run: scripts/embed-credentials.sh
+
+      - name: Build universal binary
+        run: |
+          swift build -c release --arch arm64 --arch x86_64
+          BIN=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/scrobbler-mcp
+          mkdir -p dist
+          cp "$BIN" dist/scrobbler-mcp
+          lipo -info dist/scrobbler-mcp
+
+      - name: Import signing certificate
+        if: env.HAS_SIGNING == 'true'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+        run: |
+          KEYCHAIN_PWD=$(uuidgen)
+          echo "$MACOS_CERTIFICATE" | base64 --decode > certificate.p12
+          security create-keychain -p "$KEYCHAIN_PWD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PWD" build.keychain
+          security import certificate.p12 -k build.keychain -P "$MACOS_CERTIFICATE_PWD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PWD" build.keychain
+          rm certificate.p12
+
+      - name: Ad-hoc sign binary (no Developer ID configured)
+        if: env.HAS_SIGNING != 'true'
+        run: |
+          codesign --sign - --force dist/scrobbler-mcp
+          codesign --verify --verbose dist/scrobbler-mcp
+
+      - name: Sign binary
+        if: env.HAS_SIGNING == 'true'
+        env:
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          codesign --sign "$MACOS_SIGNING_IDENTITY" \
+            --options runtime --timestamp --force dist/scrobbler-mcp
+          codesign --verify --verbose dist/scrobbler-mcp
+
+      - name: Notarize binary
+        if: env.HAS_SIGNING == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          ditto -c -k dist/scrobbler-mcp notarize.zip
+          xcrun notarytool submit notarize.zip \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" \
+            --wait
+          rm notarize.zip
+
+      - name: Package tarball
+        id: tarball
+        run: |
+          VERSION=${{ steps.version.outputs.version }}
+          TARBALL="scrobbler-mcp-${VERSION}-macos-universal.tar.gz"
+          tar -czf "$TARBALL" -C dist scrobbler-mcp
+          echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
+
+      - name: Build .mcpb bundle
+        run: |
+          VERSION=${{ steps.version.outputs.version }}
+          mkdir -p bundle/server
+          cp dist/scrobbler-mcp bundle/server/scrobbler-mcp
+          # Stamp the release version into the manifest
+          jq --arg v "$VERSION" '.version = $v' mcpb/manifest.json > bundle/manifest.json
+          npx --yes @anthropic-ai/mcpb pack bundle scrobbler-mcp.mcpb
+
+      - name: Finalize server.json with artifact SHA-256
+        run: |
+          VERSION=${{ steps.version.outputs.version }}
+          SHA256=$(shasum -a 256 scrobbler-mcp.mcpb | awk '{print $1}')
+          jq --arg v "$VERSION" --arg sha "$SHA256" '
+            .version = $v
+            | .packages[0].version = $v
+            | .packages[0].identifier = "https://github.com/tfmart/scrobbler-mcp/releases/download/v\($v)/scrobbler-mcp.mcpb"
+            | .packages[0].fileSha256 = $sha
+          ' server.json > server.release.json
+          mv server.release.json server.json
+
+      - name: Download Linux binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-binaries
+          path: linux
+
+      - name: Generate checksums
+        run: |
+          mv linux/*.tar.gz .
+          shasum -a 256 "${{ steps.tarball.outputs.tarball }}" scrobbler-mcp-*-linux-*.tar.gz scrobbler-mcp.mcpb > checksums.txt
+          cat checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.tarball.outputs.tarball }}
+            scrobbler-mcp-*-linux-*.tar.gz
+            scrobbler-mcp.mcpb
+            server.json
+            checksums.txt
+          generate_release_notes: true
+
+      - name: Clean up keychain
+        if: always() && env.HAS_SIGNING == 'true'
+        run: security delete-keychain build.keychain || true
