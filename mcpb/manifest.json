@@ -1,0 +1,38 @@
+{
+  "manifest_version": "0.3",
+  "name": "scrobbler-mcp",
+  "display_name": "Scrobbler MCP",
+  "version": "2.0.0",
+  "description": "Last.fm MCP server: search music, get artist/album/track info, browse listening history, and scrobble tracks.",
+  "long_description": "Connects AI assistants to Last.fm. Search artists, albums, and tracks; fetch metadata, tags, and recommendations; browse your listening history and stats; scrobble plays, update now-playing status, and love tracks. No API key needed: ask Claude to sign in and approve access on last.fm in your browser. Your session is stored in the macOS Keychain.",
+  "author": {
+    "name": "Tomas Martins",
+    "url": "https://github.com/tfmart"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tfmart/scrobbler-mcp"
+  },
+  "homepage": "https://github.com/tfmart/scrobbler-mcp",
+  "documentation": "https://tfmart.github.io/scrobbler-mcp/documentation/scrobblermcp/",
+  "license": "MIT",
+  "keywords": [
+    "lastfm",
+    "music",
+    "scrobbling",
+    "scrobbler"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/scrobbler-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/scrobbler-mcp",
+      "args": []
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin"
+    ]
+  }
+}

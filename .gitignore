@@ -6,3 +6,11 @@ DerivedData/
 .swiftpm/configuration/registries.json
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
+
+# npm leftovers (distribution no longer uses npm)
+node_modules/
+*.tgz
+package-lock.json
+
+# DocC output
+/docs

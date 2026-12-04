@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: Ensure no Last.fm credentials are committed
+        run: |
+          grep -q 'static let mask: \[UInt8\] = \[\]' Sources/ScrobblerMCP/Server/BundledCredentials.swift \
+            || { echo "BundledCredentials.swift contains embedded credentials. Revert it before committing."; exit 1; }

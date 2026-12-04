@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.tfmart/scrobbler-mcp",
+  "description": "Last.fm MCP server: search music, get artist/album/track info, browse listening history, and scrobble tracks.",
+  "repository": {
+    "url": "https://github.com/tfmart/scrobbler-mcp",
+    "source": "github"
+  },
+  "version": "2.0.0",
+  "websiteUrl": "https://tfmart.github.io/scrobbler-mcp/documentation/scrobblermcp/",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/tfmart/scrobbler-mcp/releases/download/v2.0.0/scrobbler-mcp.mcpb",
+      "version": "2.0.0",
+      "fileSha256": "REPLACED_BY_RELEASE_WORKFLOW",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
