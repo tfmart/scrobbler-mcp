@@ -16,13 +16,13 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for [Last.fm]
 
 That's it: no API key or config needed.
 
-### Option 2: Any MCP client — one command
+### Option 2: Any MCP client, macOS or Linux — one command
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tfmart/scrobbler-mcp/main/install.sh | bash
 ```
 
-This downloads the latest signed binary to `~/.local/bin/scrobbler-mcp`, verifies its checksum, and prints the configuration for your MCP client.
+This downloads the latest binary for your platform (universal macOS, or static Linux x86_64/aarch64 that runs on any distro) to `~/.local/bin/scrobbler-mcp`, verifies its checksum, and prints the configuration for your MCP client.
 
 ## Client setup
 
@@ -106,7 +106,8 @@ export LASTFM_SECRET_KEY="your_secret"
 
 ## Security notes
 
-- Your Last.fm session key is stored in the **macOS Keychain** (never in plaintext files on macOS)
+- Your Last.fm session is stored in the **macOS Keychain**. On Linux it goes in the desktop's **Secret Service** (GNOME Keyring / KWallet, via `secret-tool`) when available; on headless machines it falls back to `$XDG_CONFIG_HOME/scrobbler-mcp/session.json` (default `~/.config/scrobbler-mcp/`), readable only by your user (directory `0700`, file `0600`)
+- The session can scrobble, love and tag on your behalf, but can't change your password; revoke it any time at [last.fm → Settings → Applications](https://www.last.fm/settings/applications)
 - Sign-in uses Last.fm's desktop auth flow: you approve access on last.fm itself, and no local web server or open port is involved
 - Session keys and auth tokens are never logged
 - Release binaries are **code-signed and notarized**; the installer verifies SHA-256 checksums
@@ -129,6 +130,8 @@ export LASTFM_SECRET_KEY="your_secret"
 **macOS blocks the binary** — releases are notarized, so this shouldn't happen with the installer. If you downloaded the binary manually through a browser, run `xattr -d com.apple.quarantine ~/.local/bin/scrobbler-mcp`.
 
 **Invalid session** — say "log out of Last.fm and authenticate again".
+
+**macOS asks for Keychain access after an update** — release builds without Developer ID signing are seen as a new app each version. Click **Always Allow**.
 
 ## License
 

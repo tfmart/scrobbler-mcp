@@ -263,3 +263,111 @@ struct AuthArgumentTests {
         }
     }
 }
+
+// MARK: - Session persistence
+
+actor MemoryStore: SessionStore {
+    nonisolated let name: String
+    private var session: StoredSession?
+    private let failSaves: Bool
+    private(set) var loads = 0
+
+    init(name: String = "memory", session: StoredSession? = nil, failSaves: Bool = false) {
+        self.name = name
+        self.session = session
+        self.failSaves = failSaves
+    }
+
+    func load() async throws -> StoredSession? {
+        loads += 1
+        return session
+    }
+
+    func save(_ session: StoredSession) async throws {
+        if failSaves { throw SessionPersistenceError.storeUnavailable("test") }
+        self.session = session
+    }
+
+    func delete() async throws { session = nil }
+    func current() -> StoredSession? { session }
+}
+
+@Suite("Session persistence")
+struct SessionPersistenceTests {
+    let session = StoredSession(sessionKey: "sk", username: "tfmart")
+
+    private func tempDirectory() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("scrobbler-mcp-tests-\(UUID().uuidString)")
+    }
+
+    @Test("File store round-trips with owner-only permissions")
+    func fileStorePermissions() async throws {
+        let dir = tempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = FileSessionStore(directory: dir)
+
+        try await store.save(session)
+        #expect(try await store.load() == session)
+
+        let fileMode = try FileManager.default.attributesOfItem(atPath: store.fileURL.path)[.posixPermissions] as? Int
+        let dirMode = try FileManager.default.attributesOfItem(atPath: dir.path)[.posixPermissions] as? Int
+        #expect(fileMode == 0o600)
+        #expect(dirMode == 0o700)
+
+        try await store.save(StoredSession(sessionKey: "sk2", username: "tfmart"))
+        #expect(try await store.load()?.sessionKey == "sk2")
+
+        try await store.delete()
+        #expect(try await store.load() == nil)
+    }
+
+    @Test("File store honours XDG_CONFIG_HOME")
+    func xdgDirectory() {
+        #expect(FileSessionStore.defaultDirectory(environment: ["XDG_CONFIG_HOME": "/tmp/xdg"]).path == "/tmp/xdg/scrobbler-mcp")
+        #expect(FileSessionStore.defaultDirectory(environment: ["XDG_CONFIG_HOME": "relative"]).path.hasSuffix("/.config/scrobbler-mcp"))
+    }
+
+    @Test("Falls back when the primary store can't save")
+    func fallback() async throws {
+        let primary = MemoryStore(failSaves: true)
+        let fallback = MemoryStore(name: "fallback")
+        let manager = SessionPersistenceManager(primary: primary, fallback: fallback)
+
+        try await manager.saveSession(sessionKey: "sk", username: "tfmart")
+        #expect(await fallback.current() == session)
+        #expect(await primary.current() == nil)
+    }
+
+    @Test("Migrates a legacy session into the primary store once")
+    func migration() async throws {
+        let primary = MemoryStore()
+        let legacy = MemoryStore(name: "legacy", session: session)
+        let manager = SessionPersistenceManager(primary: primary, legacy: [legacy])
+
+        #expect(try await manager.loadSession()?.username == "tfmart")
+        #expect(await primary.current() == session)
+        #expect(await legacy.current() == nil)
+    }
+
+    @Test("Reads the store once per process")
+    func cachesLoads() async throws {
+        let primary = MemoryStore(session: session)
+        let manager = SessionPersistenceManager(primary: primary)
+
+        _ = try await manager.loadSession()
+        _ = await manager.hasSession()
+        _ = try await manager.loadSession()
+        #expect(await primary.loads == 1)
+
+        try await manager.clearSession()
+        #expect(await manager.hasSession() == false)
+    }
+
+    @Test("secret-tool store reports unavailable when the tool is missing")
+    func secretToolMissing() async {
+        let store = SecretToolSessionStore(executable: "/nonexistent/secret-tool")
+        await #expect(throws: SessionPersistenceError.self) {
+            try await store.save(StoredSession(sessionKey: "sk", username: "u"))
+        }
+    }
+}

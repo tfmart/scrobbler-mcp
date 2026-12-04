@@ -11,6 +11,7 @@ enum SessionPersistenceError: Error, LocalizedError {
     case keychainError(String)
     case fileError(String)
     case invalidData
+    case storeUnavailable(String)
     
     var errorDescription: String? {
         switch self {
@@ -20,6 +21,8 @@ enum SessionPersistenceError: Error, LocalizedError {
             return "File storage error: \(message)"
         case .invalidData:
             return "Invalid session data format"
+        case .storeUnavailable(let reason):
+            return "Secure store unavailable: \(reason)"
         }
     }
 }

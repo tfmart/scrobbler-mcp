@@ -6,8 +6,11 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
-  build-and-test:
+  macos:
     runs-on: macos-15
     steps:
       - name: Checkout
@@ -23,3 +26,16 @@ jobs:
         run: |
           grep -q 'static let mask: \[UInt8\] = \[\]' Sources/ScrobblerMCP/Server/BundledCredentials.swift \
             || { echo "BundledCredentials.swift contains embedded credentials. Revert it before committing."; exit 1; }
+
+  linux:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test

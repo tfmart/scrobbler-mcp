@@ -22,6 +22,7 @@ struct ScrobblerMCPMain {
     }()
     
     static func main() async {
+        signal(SIGPIPE, SIG_IGN)
         logger.info("🎵 Starting Last.fm MCP Server...")
         
         do {

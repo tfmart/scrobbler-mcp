@@ -1,7 +1,8 @@
 name: Release
 
-# Builds a signed, notarized, universal macOS binary and publishes:
+# Builds a signed, notarized, universal macOS binary plus fully static Linux binaries and publishes:
 #   - scrobbler-mcp-<version>-macos-universal.tar.gz  (for the curl installer / manual install)
+#   - scrobbler-mcp-<version>-linux-x86_64.tar.gz / -linux-aarch64.tar.gz (static musl, any distro)
 #   - scrobbler-mcp.mcpb                               (one-click Claude Desktop extension)
 #   - server.json                                      (MCP Registry metadata with the real SHA-256)
 #   - checksums.txt
@@ -31,7 +32,53 @@ permissions:
   contents: write
 
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
+    env:
+      SDK_URL: https://download.swift.org/swift-6.4.3-release/static-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the Static Linux SDK (signature-verified)
+        run: |
+          apt-get update -qq && apt-get install -y -qq gnupg curl > /dev/null
+          curl -fsSL -o sdk.tar.gz "$SDK_URL"
+          curl -fsSL -o sdk.tar.gz.sig "$SDK_URL.sig"
+          curl -fsSL https://www.swift.org/keys/all-keys.asc | gpg --batch --import -
+          gpg --batch --verify sdk.tar.gz.sig sdk.tar.gz
+          swift sdk install "$PWD/sdk.tar.gz"
+          rm sdk.tar.gz sdk.tar.gz.sig
+
+      - name: Embed Last.fm app credentials
+        env:
+          LASTFM_APP_API_KEY: ${{ secrets.LASTFM_APP_API_KEY }}
+          LASTFM_APP_SHARED_SECRET: ${{ secrets.LASTFM_APP_SHARED_SECRET }}
+        run: scripts/embed-credentials.sh
+
+      - name: Build static binaries
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for ARCH in x86_64 aarch64; do
+            swift build -c release --swift-sdk "$ARCH-swift-linux-musl"
+            BIN="$(swift build -c release --swift-sdk "$ARCH-swift-linux-musl" --show-bin-path)/scrobbler-mcp"
+            mkdir -p "stage-$ARCH"
+            cp "$BIN" "stage-$ARCH/scrobbler-mcp"
+            tar -czf "dist/scrobbler-mcp-${VERSION}-linux-${ARCH}.tar.gz" -C "stage-$ARCH" scrobbler-mcp
+          done
+          ls -l dist
+
+      - name: Upload Linux binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-binaries
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   release:
+    needs: linux
     runs-on: macos-15
     env:
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_APP_PASSWORD != '' }}
@@ -131,9 +178,16 @@ jobs:
           ' server.json > server.release.json
           mv server.release.json server.json
 
+      - name: Download Linux binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-binaries
+          path: linux
+
       - name: Generate checksums
         run: |
-          shasum -a 256 "${{ steps.tarball.outputs.tarball }}" scrobbler-mcp.mcpb > checksums.txt
+          mv linux/*.tar.gz .
+          shasum -a 256 "${{ steps.tarball.outputs.tarball }}" scrobbler-mcp-*-linux-*.tar.gz scrobbler-mcp.mcpb > checksums.txt
           cat checksums.txt
 
       - name: Create GitHub Release
@@ -141,6 +195,7 @@ jobs:
         with:
           files: |
             ${{ steps.tarball.outputs.tarball }}
+            scrobbler-mcp-*-linux-*.tar.gz
             scrobbler-mcp.mcpb
             server.json
             checksums.txt

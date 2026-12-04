@@ -23,7 +23,7 @@ Set both or neither; env vars override the bundled credentials.
 
 ### Distribution
 Releases are produced by `.github/workflows/release.yml` on version tags (`git tag v2.0.0 && git push origin v2.0.0`):
-signed/notarized universal macOS binary (tar.gz), a `.mcpb` Claude Desktop extension built from `mcpb/manifest.json`,
+signed/notarized universal macOS binary (tar.gz), static musl Linux binaries for x86_64/aarch64 (Static Linux SDK, signature-verified), a `.mcpb` Claude Desktop extension built from `mcpb/manifest.json`,
 and `server.json` (MCP Registry metadata, SHA-256 filled in by CI). The `install.sh` at the repo root is the
 user-facing one-line installer that downloads the latest release binary. There is no npm distribution.
 
@@ -66,7 +66,7 @@ Security invariants (do not regress):
 
 ### Session Management
 - `SessionManager`: Thread-safe session state management
-- `SessionPersistenceManager`: Saves/restores sessions across restarts (Keychain on macOS, files on Linux)
+- `SessionPersistenceManager`: Saves/restores sessions across restarts and caches the loaded session per process. Stores (`SessionStore`): one Keychain item on macOS; on Linux the Secret Service via `secret-tool`, falling back to an owner-only `$XDG_CONFIG_HOME/scrobbler-mcp/session.json`. Legacy layouts (two Keychain items / base64 files in `~/.config/lastfm-mcp-server`) are migrated on first load
 
 ### Tool Organization
 The server exposes ~20 consolidated tools across auth, catalog (search/info/tags/similar), user data, and scrobbling.
